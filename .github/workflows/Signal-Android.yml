@@ -9,6 +9,11 @@ on:
       VERSION_CODE:
         description: "VERSION_CODE"
         required: false
+      WAIT_WEBSITE:
+        description: "Wait 2h and retry website download if not available yet"
+        required: false
+        type: boolean
+        default: true
 
 run-name: "Check ${{ github.workflow }} v${{ inputs.VERSION }} reproducibility"
 
@@ -18,7 +23,7 @@ env:
 jobs:
   website-download:
     runs-on: ubuntu-latest
-    steps:
+    steps: &website_download_steps
       - name: aapt
         run: echo "PATH=$PATH:/usr/local/lib/android/sdk/build-tools/37.0.0" >> $GITHUB_ENV
       - name: Download website apk
@@ -39,10 +44,20 @@ jobs:
           apksigner verify -v --print-certs website.apk | grep $SIGNATURE_SHA256
           echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_OUTPUT
       - name: Upload artifacts
+        if: steps.download.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
-          name: website-official
+          name: ${{ github.job }}
           path: website.apk
+    outputs:
+      VERSION_CODE: ${{ steps.download.outputs.VERSION_CODE }}
+
+  website-download-retry:
+    needs: [website-download]
+    if: always() && needs.website-download.outputs.VERSION_CODE == '' && inputs.WAIT_WEBSITE != false && inputs.WAIT_WEBSITE != 'false'
+    runs-on: ubuntu-latest
+    environment: wait-2h
+    steps: *website_download_steps
     outputs:
       VERSION_CODE: ${{ steps.download.outputs.VERSION_CODE }}
 
@@ -118,14 +133,14 @@ jobs:
       valid: ${{ steps.validate.outputs.valid }}
 
   website-verify:
-    needs: [website-download]
-    if: always() && needs.website-download.result == 'success' && needs.website-download.outputs.VERSION_CODE != ''
+    needs: [website-download, website-download-retry]
+    if: always() && ((needs.website-download.result == 'success' && needs.website-download.outputs.VERSION_CODE != '') || (needs.website-download-retry.result == 'success' && needs.website-download-retry.outputs.VERSION_CODE != ''))
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v7
         with:
-          name: website-official
+          name: ${{ needs.website-download.outputs.VERSION_CODE != '' && 'website-download' || 'website-download-retry' }}
       - name: Build
         run: |
           git clone https://github.com/signalapp/Signal-Android -b v${{ inputs.VERSION }} --depth 1
