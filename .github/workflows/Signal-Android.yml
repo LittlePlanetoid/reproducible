@@ -9,8 +9,8 @@ on:
       VERSION_CODE:
         description: "VERSION_CODE"
         required: false
-      WAIT_WEBSITE:
-        description: "Wait 2h and retry website download if not available yet"
+      WAIT_RETRY:
+        description: "Wait 2h and retry website/github download if not available yet"
         required: false
         type: boolean
         default: true
@@ -54,7 +54,7 @@ jobs:
 
   website-download-retry:
     needs: [website-download]
-    if: always() && needs.website-download.outputs.VERSION_CODE == '' && inputs.WAIT_WEBSITE != false && inputs.WAIT_WEBSITE != 'false'
+    if: always() && needs.website-download.outputs.VERSION_CODE == '' && inputs.WAIT_RETRY != false && inputs.WAIT_RETRY != 'false'
     runs-on: ubuntu-latest
     environment: wait-2h
     steps: *website_download_steps
@@ -63,7 +63,7 @@ jobs:
 
   github-download:
     runs-on: ubuntu-latest
-    steps:
+    steps: &github_download_steps
       - name: aapt
         run: echo "PATH=$PATH:/usr/local/lib/android/sdk/build-tools/37.0.0" >> $GITHUB_ENV
       - name: Download github apk
@@ -75,7 +75,6 @@ jobs:
           AAPT_BADGING=$(aapt dump badging github.apk)
           VERSION_NAME=$(echo "$AAPT_BADGING" | grep -o "versionName='[^']*'" | cut -d"'" -f2)
           VERSION_CODE=$(echo "$AAPT_BADGING" | grep -o "versionCode='[^']*'" | cut -d"'" -f2)
-          echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_OUTPUT
           if [[ "${{ inputs.VERSION }}" == "$VERSION_NAME" ]]; then
             echo "✅ Versions $VERSION_NAME match"
           else
@@ -83,11 +82,22 @@ jobs:
             exit 1
           fi
           apksigner verify -v --print-certs github.apk | grep $SIGNATURE_SHA256
+          echo "VERSION_CODE=$VERSION_CODE" >> $GITHUB_OUTPUT
       - name: Upload artifacts
+        if: steps.download.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
-          name: github-official
+          name: ${{ github.job }}
           path: github.apk
+    outputs:
+      VERSION_CODE: ${{ steps.download.outputs.VERSION_CODE }}
+
+  github-download-retry:
+    needs: [github-download]
+    if: always() && needs.github-download.outputs.VERSION_CODE == '' && inputs.WAIT_RETRY != false && inputs.WAIT_RETRY != 'false'
+    runs-on: ubuntu-latest
+    environment: wait-2h
+    steps: *github_download_steps
     outputs:
       VERSION_CODE: ${{ steps.download.outputs.VERSION_CODE }}
 
@@ -160,14 +170,14 @@ jobs:
           APKS_B: website.apk
 
   github-verify:
-    needs: [github-download]
-    if: always() && needs.github-download.result == 'success' && needs.github-download.outputs.VERSION_CODE != ''
+    needs: [github-download, github-download-retry]
+    if: always() && ((needs.github-download.result == 'success' && needs.github-download.outputs.VERSION_CODE != '') || (needs.github-download-retry.result == 'success' && needs.github-download-retry.outputs.VERSION_CODE != ''))
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v7
         with:
-          name: github-official
+          name: ${{ needs.github-download.outputs.VERSION_CODE != '' && 'github-download' || 'github-download-retry' }}
       - name: Build
         run: |
           git clone https://github.com/signalapp/Signal-Android -b v${{ inputs.VERSION }} --depth 1
