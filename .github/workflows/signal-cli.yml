@@ -14,14 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Verify
+        id: verify
         run: |
           git clone https://github.com/AsamK/signal-cli -b v${{ inputs.VERSION }} --depth 1
           cd signal-cli
           ./reproducible-builds/verify.sh
+    outputs:
+      mixed_verify: ${{ steps.verify.outcome }}
 
   libsignal-verify:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/actions
       - name: Get libsignal version
         run: |
           LIBSIGNAL_VERSION=$(curl -s "https://raw.githubusercontent.com/AsamK/signal-cli/refs/tags/v${{ inputs.VERSION }}/gradle/libs.versions.toml" | grep "signal-service =" | cut -d'"' -f2)
@@ -30,7 +36,7 @@ jobs:
         run: |
           wget "https://repo1.maven.org/maven2/com/github/turasa/signal-service-java/${{ env.LIBSIGNAL_VERSION }}/signal-service-java-${{ env.LIBSIGNAL_VERSION }}.jar"
       - name: Free up disk space
-        uses: BarbossHack/reproducible/.github/actions/free-up-github-action@master
+        uses: ./.github/actions/free-up-github-action
       - name: Build
         run: |
           git clone https://github.com/Turasa/libsignal-service-java -b v${{ env.LIBSIGNAL_VERSION }} --depth 1
@@ -53,14 +59,20 @@ jobs:
         continue-on-error: true
         run: docker run --rm -w $(pwd) -v $(pwd):$(pwd) registry.salsa.debian.org/reproducible-builds/diffoscope --no-progress ./libsignal-service-java/lib/libsignal-service/build/libs/libsignal-service-${{ env.LIBSIGNAL_VERSION }}.jar ./signal-service-java-${{ env.LIBSIGNAL_VERSION }}.jar
       - name: Diff
+        id: diff
         run: diff ./libsignal-service-java/lib/libsignal-service/build/libs/libsignal-service-${{ env.LIBSIGNAL_VERSION }}.jar ./signal-service-java-${{ env.LIBSIGNAL_VERSION }}.jar
+    outputs:
+      compare_diff: ${{ steps.diff.outcome }}
 
   notify:
     needs: [signal-cli-verify, libsignal-verify]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: BarbossHack/reproducible/.github/actions/discord-webhook@master
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/actions
+      - uses: ./.github/actions/discord-webhook
         with:
           VERSION: ${{ inputs.VERSION }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
