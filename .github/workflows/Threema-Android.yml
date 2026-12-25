@@ -46,6 +46,7 @@ jobs:
         with:
           name: build-website
           path: threema-android/release/${{ inputs.VERSION }}-${{ env.VERSION_CODE }}/threemashop_private/app-store_threema-universal-release-unsigned.apk
+          if-no-files-found: error
       - name: Apkdiff
         id: verify_build
         run: ./threema-android/scripts/verify-build.sh -n "${{ inputs.VERSION }}-${{ env.VERSION_CODE }}" -v threemashop_private -p Threema.apk
@@ -93,6 +94,7 @@ jobs:
         with:
           name: build-fdroid
           path: threema-android/release/${{ inputs.VERSION }}-${{ needs.website-verify.outputs.VERSION_CODE }}/libre_private/app-libre-universal-release-unsigned.apk
+          if-no-files-found: error
       - name: Apkdiff
         id: verify_build
         run: ./threema-android/scripts/verify-build.sh -n "${{ inputs.VERSION }}-${{ needs.website-verify.outputs.VERSION_CODE }}" -v libre_private -p Threema.apk
@@ -142,6 +144,7 @@ jobs:
         with:
           name: playstore-build
           path: threema-android/release/${{ inputs.VERSION }}-${{ needs.website-verify.outputs.VERSION_CODE }}/googleplay_private/app-store_google-arm64-v8a-release-unsigned.apk
+          if-no-files-found: error
       - name: Threema Verify Build
         id: verify_build
         run: ./threema-android/scripts/verify-build.sh -n "${{ inputs.VERSION }}-${{ needs.website-verify.outputs.VERSION_CODE }}" -v googleplay_private -p playstore/ch.threema.app.apk

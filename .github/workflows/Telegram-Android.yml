@@ -121,10 +121,11 @@ jobs:
             META-INF/BNDLTOOL.RSA
             META-INF/BNDLTOOL.SF
             META-INF/version-control-info.textproto
+      - name: Download apkdiff
+        run: curl -f https://raw.githubusercontent.com/DrKLO/Telegram/refs/heads/master/apkdiff.py -o apkdiff.py
       - name: apkdiff
         id: drklo_apkdiff
         run: |
-          curl https://raw.githubusercontent.com/DrKLO/Telegram/refs/heads/master/apkdiff.py -o apkdiff.py
           output=$(python apkdiff.py website-official/Telegram-website.apk build/Telegram-build-website.apk)
           echo "$output"
           echo "$output" | grep -F "APKs are the same"
@@ -155,13 +156,16 @@ jobs:
         run: |
           zip -d playstore-official/org.telegram.messenger/org.telegram.messenger.apk "META-INF/CERT.RSA" "META-INF/CERT.SF" "META-INF/BNDLTOOL.RSA" "META-INF/BNDLTOOL.SF" "META-INF/version-control-info.textproto"
           zip -d apks/splits/base-master.apk "META-INF/CERT.RSA" "META-INF/CERT.SF" "META-INF/BNDLTOOL.RSA" "META-INF/BNDLTOOL.SF" "META-INF/version-control-info.textproto"
-      - name: Signal Apkdiff
-        id: signal_apkdiff
+      - name: Signal Apkdiff setup
         run: |
           pip install uv
           git clone https://github.com/BarbossHack/Signal-Android -b reproducible-refactor-axml-diff --depth 1 apkdiff
           cd apkdiff/reproducible-builds/apkdiff
           uv sync
+      - name: Signal Apkdiff
+        id: signal_apkdiff
+        run: |
+          cd apkdiff/reproducible-builds/apkdiff
           base_output=$(uv run apkdiff.py ../../../playstore-official/org.telegram.messenger/org.telegram.messenger.apk ../../../apks/splits/base-master.apk 2>&1 || true)
           echo "$base_output"
           uv run apkdiff.py ../../../playstore-official/org.telegram.messenger/org.telegram.messenger.config.arm64_v8a.apk ../../../apks/splits/base-arm64_v8a.apk

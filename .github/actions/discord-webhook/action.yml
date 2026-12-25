@@ -46,6 +46,8 @@ runs:
           TITLE="❓ ${VERSION} failed, cause unknown (see logs)"
         elif echo "$RESULTS" | grep -q '^⚠️'; then
           TITLE="⚠️ ${VERSION} CI error, reproducibility not verified"
+        elif echo "$RESULTS" | grep -q '^✅' && echo "$RESULTS" | grep -q '^⏭️'; then
+          TITLE="⚠️ ${VERSION} partly verified (some checks skipped)"
         elif echo "$RESULTS" | grep -q '^✅'; then
           TITLE="✅ ${VERSION} reproducible"
         else

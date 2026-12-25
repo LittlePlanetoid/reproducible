@@ -50,7 +50,8 @@ runs:
         mapfile -t APKS_B <<< "${{ inputs.APKS_B }}"
         for i in "${!APKS_A[@]}"; do
           # a missing file is a CI error, not a reproducibility result
-          test -f "../../../${APKS_A[$i]}" && test -f "../../../${APKS_B[$i]}"
+          test -f "../../../${APKS_A[$i]}"
+          test -f "../../../${APKS_B[$i]}"
         done
         mismatch=false
         for i in "${!APKS_A[@]}"; do

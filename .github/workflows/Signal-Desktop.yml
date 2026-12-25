@@ -156,6 +156,7 @@ jobs:
         run: |
           sha256sum "./libsignal/node/prebuilds/linux-arm64/@signalapp+libsignal-client.node" "./libsignal/node/prebuilds/linux-x64/@signalapp+libsignal-client.node"
           sha256sum "./official/package/prebuilds/linux-arm64/@signalapp+libsignal-client.node" "./official/package/prebuilds/linux-x64/@signalapp+libsignal-client.node"
+          docker pull registry.salsa.debian.org/reproducible-builds/diffoscope
       - name: Diff
         id: diff
         run: |
