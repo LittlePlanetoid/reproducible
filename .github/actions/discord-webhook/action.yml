@@ -54,8 +54,9 @@ runs:
           TITLE="⚠️ ${VERSION} nothing was verified"
         fi
 
-        { echo "## $TITLE"; echo; echo "$RESULTS" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
-        { echo "MESSAGE<<EOF"; echo "$TITLE"; echo "$RESULTS"; echo "EOF"; } >> "$GITHUB_ENV"
+        # no job: the title alone, without a blank line or a stray "- " bullet (#4)
+        { echo "## $TITLE"; echo; [ -z "$RESULTS" ] || echo "$RESULTS" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+        { echo "MESSAGE<<EOF"; echo "$TITLE"; [ -z "$RESULTS" ] || echo "$RESULTS"; echo "EOF"; } >> "$GITHUB_ENV"
     - if: inputs.mode == 'cron'
       shell: bash
       run: echo "MESSAGE=${{ inputs.MESSAGE }}" >> $GITHUB_ENV
